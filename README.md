@@ -318,13 +318,57 @@ black --check .
 ## Repository layout
 
 ```
-electrorec/      config, schema, transform rules, scenarios, ReQL builder, service, Recombee batch helpers
-scripts/         download, build_subset, split, setup_recombee, load_recombee, pick_personas, evaluate
-app/             Streamlit shop (Home.py + ui.py)
-tests/           pytest suite
-data/            raw/ and processed/ are generated (gitignored); demo_users.json is committed
-reports/         subset statistics and offline results
+electrorec/
+├── electrorec/            the recommender itself: shared by the scripts, the app and the tests
+│   ├── config.py
+│   ├── schema.py
+│   ├── transform.py
+│   ├── scenarios.py
+│   ├── reql.py
+│   ├── service.py
+│   └── recombee_io.py
+├── scripts/               one command per pipeline step, run as `python -m scripts.<name>`
+│   ├── download.py
+│   ├── build_subset.py
+│   ├── split.py
+│   ├── setup_recombee.py
+│   ├── load_recombee.py
+│   ├── pick_personas.py
+│   └── evaluate.py
+├── app/                   Streamlit shop: Home.py (pages and router) + ui.py (state, caching, cards)
+├── tests/                 pytest suite; fake_recombee.py stands in for Recombee, so no network is needed
+├── data/                  raw/ and processed/ are generated and gitignored; demo_users.json is committed
+├── reports/               subset_stats.json (dataset statistics) and offline_results.csv (evaluation)
+├── .env.example           template for the Recombee credentials (.env itself is never committed)
+├── requirements.txt       pinned dependencies; installs this package in editable mode
+└── pyproject.toml         package metadata and black / ruff settings
 ```
+
+### `electrorec/`: the recommender
+
+The scripts and the app both import from this package, so every rule lives in exactly one place.
+
+| File | What it does |
+| --- | --- |
+| [`config.py`](electrorec/config.py) | Paths of every data file and report, the dataset URLs, and `get_client()`, which reads `RECOMBEE_DB_ID`, `RECOMBEE_PRIVATE_TOKEN` and `RECOMBEE_REGION` from `.env` and raises a clear `ConfigError` if one is missing. |
+| [`schema.py`](electrorec/schema.py) | The item properties (title, brand, group, price, rating, accessory flag, compatible devices, release date, stock, long-tail flag…) and user properties (onboarding answers, owned devices, last purchase) created in Recombee, with their types. |
+| [`transform.py`](electrorec/transform.py) | Pure functions that turn raw Amazon records into our items and interactions: the category → product group rules (`GROUPS`), accessory detection, device families from titles (MacBook, iPad, Galaxy…), price, date and brand parsing, and the star rating → Recombee scale conversion `(stars − 3) / 2`. |
+| [`scenarios.py`](electrorec/scenarios.py) | The table of recommendation scenarios: for each page, which Recombee endpoint and logic it uses, which filter rules and boosters apply, how many items to return, and diversity / rotation. Also the 30-day windows and the cold-start threshold. |
+| [`reql.py`](electrorec/reql.py) | `build_filter` and `build_booster`: turn a scenario, the user's profile and the current product into ReQL expressions, writing the user's real values into them (budget, onboarding groups, brands, devices, last purchase). Rules whose input is missing are left out. |
+| [`service.py`](electrorec/service.py) | `RecommenderService`, the only layer the app talks to. `recommend` picks the scenario, switches a user with no interactions to the cold-start scenario, builds the ReQL, sends the request and falls back if a logic is rejected or a scenario was not created. It also sends events (view, cart, purchase, rating, wishlist), saves onboarding answers, merges users and adds new products. `RecResult.explain()` feeds the "Why these?" panel. |
+| [`recombee_io.py`](electrorec/recombee_io.py) | Bulk upload helpers: converts a row of `items.csv` into Recombee values, computes `interaction_count` and `is_long_tail` from `train.csv`, turns reviews into `AddRating` / `AddPurchase` requests, and sends them in Batch calls of 1,000 with retries, counting the response codes (409 = already there). |
+
+### `scripts/`: the pipeline, in run order
+
+| Script | What it does | Main options |
+| --- | --- | --- |
+| [`download.py`](scripts/download.py) | Downloads the Amazon Reviews 2023 Electronics metadata and reviews into `data/raw/`, resuming an interrupted download. | `--what all\|meta\|reviews`, `--reviews-mb N` (only the first N MB of reviews) |
+| [`build_subset.py`](scripts/build_subset.py) | Streams the raw files, keeps products in our six groups and their reviews, applies the 5-core filter, shrinks the subset to fit the Recombee free plan and adds 200 cold items. Writes `items.csv`, `interactions.csv` and `reports/subset_stats.json`. | `--show-categories N`, `--user-k`, `--item-k`, `--max-items`, `--max-users`, `--cold-items`, `--seed` |
+| [`split.py`](scripts/split.py) | Leave-last-out split: each user's latest interaction goes to `test.csv`, the rest to `train.csv`. Only `train.csv` is uploaded, so the evaluation is fair. | — |
+| [`setup_recombee.py`](scripts/setup_recombee.py) | Creates the item and user properties from `schema.py` in the Recombee database; existing ones are skipped. | `--reset --yes` (wipe the database first) |
+| [`load_recombee.py`](scripts/load_recombee.py) | Uploads the items (with `interaction_count` and `is_long_tail`), then every training review as a rating and, if verified, a purchase. Safe to re-run. | `--only items\|interactions`, `--limit N`, `--dry-run` |
+| [`pick_personas.py`](scripts/pick_personas.py) | Picks the demo users from the training data (a fan of each main group, a laptop owner with accessories, a critic, an all-rounder) and writes `data/demo_users.json`. | — |
+| [`evaluate.py`](scripts/evaluate.py) | Offline evaluation of 10 configurations (homepage, product page, cold start) against each test user's held-out item: HitRate@10, Precision@10, NDCG@10, MRR, coverage and long-tail share. Writes `reports/offline_results.csv`. | `--users`, `--k`, `--seed`, `--configs NAME…` (re-run only those rows) |
 
 ## Sources
 
