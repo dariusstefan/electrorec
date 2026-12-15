@@ -50,6 +50,28 @@ def test_viewing_a_product_records_the_view_and_shows_both_lists(app):
     assert fake.events["views"][0]["recommId"].startswith("r-")  # click attributed to the list
 
 
+def test_clicking_a_rotating_recommendation_opens_it(app):
+    # Every click reruns the script; if the list were fetched again, the clicked card would be gone.
+    at, fake = app
+    fake.rotate = True
+    at.run()
+    shown = [s.value for s in at.markdown if s.value.startswith("**")]
+    next(b for b in at.button if b.label == "View").click().run()
+    assert not at.exception
+    assert "Similar products" in labels(at)
+    assert len(fake.events["views"]) == 1
+    assert fake.items[fake.events["views"][0]["itemId"]]["title"] in " ".join(shown)
+
+
+def test_buying_updates_the_sidebar_counter_at_once(app):
+    at, _ = app
+    next(b for b in at.button if b.label == "View").click().run()
+    assert at.metric[0].value == "1"  # the view is counted on the product page itself
+    click(at, "Buy now")
+    assert not at.exception
+    assert at.metric[0].value == "2"
+
+
 def test_after_a_view_the_homepage_scenario_is_used(app):
     at, _ = app
     next(b for b in at.button if b.label == "View").click().run()

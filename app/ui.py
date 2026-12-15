@@ -24,6 +24,9 @@ def init_state() -> None:
         "last_action": "first visit",
         "viewed_key": None,
         "show_debug": True,
+        "version": 0,  # bumped by every event; recommendation lists are kept until it changes
+        "rec_cache": {},
+        "toasts": [],
     }
     for key, value in defaults.items():
         st.session_state.setdefault(key, value)
@@ -38,12 +41,45 @@ def switch_user(user_id: str, label: str) -> None:
     st.session_state.user_label = label
     st.session_state.cart = []
     st.session_state.snapshots = []
-    st.session_state.last_action = "switched user"
+    record_action("switched user")
     go("home")
 
 
 def record_action(text: str) -> None:
+    """Remember what the user just did and let the next page fetch fresh recommendations."""
     st.session_state.last_action = text
+    st.session_state.version += 1
+    st.session_state.rec_cache = {}
+
+
+def recommend(scenario: str, **kwargs: Any) -> RecResult:
+    """Ask Recombee once per page state, not once per script run.
+
+    Streamlit reruns the whole script on every click. Asking again would return a different list
+    (the homepage rotates its items), the clicked card's button would no longer exist, and the click
+    would be lost. Lists are kept until record_action() reports an event.
+    """
+    user = st.session_state.user_id
+    key = (user, scenario, kwargs.get("item_id"), kwargs.get("query"), st.session_state.version)
+    cache = st.session_state.rec_cache
+    if key not in cache:
+        result = service().recommend(user, scenario, **kwargs)
+        if result.error:
+            return result  # don't keep errors: the next run tries again
+        if len(cache) > 50:
+            cache.clear()
+        cache[key] = result
+    return cache[key]
+
+
+def notify(message: str) -> None:
+    """Show a toast after the next rerun (a toast sent right before st.rerun() would be lost)."""
+    st.session_state.toasts.append(message)
+
+
+def show_toasts() -> None:
+    while st.session_state.toasts:
+        st.toast(st.session_state.toasts.pop(0))
 
 
 @st.cache_resource(show_spinner=False)

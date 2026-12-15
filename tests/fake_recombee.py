@@ -90,11 +90,15 @@ class FakeRecombee:
         self.users: dict[str, dict] = {}
         self.events: dict[str, list[dict]] = defaultdict(list)
         self.sent: list = []
+        self.rotate = False  # like Recombee's rotation: each request returns a different list
 
     def _recomms(self, exclude=None):
+        ids = [i for i in self.items if i != exclude]
+        if self.rotate:
+            ids = [ids[len(self.sent) % len(ids)]]
         return {
             "recommId": f"r-{len(self.sent)}",
-            "recomms": [{"id": i, "values": dict(v)} for i, v in self.items.items() if i != exclude],
+            "recomms": [{"id": i, "values": dict(self.items[i])} for i in ids],
         }
 
     def send(self, request):

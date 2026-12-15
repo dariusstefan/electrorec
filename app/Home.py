@@ -15,12 +15,15 @@ from ui import (
     init_state,
     item_grid,
     known_brands,
+    notify,
     price_text,
     rating_text,
     rec_section,
+    recommend,
     record_action,
     service,
     short,
+    show_toasts,
     switch_user,
 )
 
@@ -30,6 +33,7 @@ from electrorec.transform import DEVICE_PATTERNS, GROUPS
 
 st.set_page_config(page_title="ElectroRec", page_icon="🔌", layout="wide")
 init_state()
+show_toasts()
 
 try:
     svc = service()
@@ -92,7 +96,7 @@ def home_view(profile: dict, activity) -> None:
                 go("onboarding")
                 st.rerun()
 
-    result = svc.recommend(USER, "homepage", profile=profile, interactions=activity.total)
+    result = recommend("homepage", profile=profile, interactions=activity.total)
     rec_section(result, "home")
     remember_snapshot(result)
     snapshots_panel()
@@ -123,17 +127,21 @@ def snapshots_panel() -> None:
                 st.write(f"- {title}")
 
 
-def product_view(item_id: str, recomm_id: str | None) -> None:
+def record_product_view(item_id: str, recomm_id: str | None) -> dict | None:
+    """Send the detail view once per visit, before the sidebar counts the user's interactions."""
     item = svc.item(item_id)
-    if item is None:
-        st.error(f"Item {item_id} not found.")
-        return
-
     view_key = (USER, item_id, recomm_id)
-    if st.session_state.viewed_key != view_key:  # send the detail view once per visit
+    if item is not None and st.session_state.viewed_key != view_key:
         svc.view(USER, item_id, recomm_id)
         st.session_state.viewed_key = view_key
         record_action(f"viewed {short(item.get('title'), 30)}")
+    return item
+
+
+def product_view(item: dict | None, item_id: str, recomm_id: str | None) -> None:
+    if item is None:
+        st.error(f"Item {item_id} not found.")
+        return
 
     left, right = st.columns([1, 2])
     with left:
@@ -169,24 +177,28 @@ def product_view(item_id: str, recomm_id: str | None) -> None:
             svc.add_to_cart(USER, item_id, recomm_id)
             st.session_state.cart.append(item_id)
             record_action(f"added {short(item.get('title'), 30)} to cart")
-            st.toast("Added to cart")
+            notify("Added to cart")
+            st.rerun()
         if b2.button("Buy now", type="primary", width="stretch"):
             svc.purchase(USER, item_id, recomm_id)
             record_action(f"bought {short(item.get('title'), 30)}")
-            st.toast("Purchase recorded")
+            notify("Purchase recorded")
+            st.rerun()
         if b3.button("Wishlist", width="stretch"):
             svc.bookmark(USER, item_id, recomm_id)
             record_action(f"wishlisted {short(item.get('title'), 30)}")
-            st.toast("Saved to wishlist")
+            notify("Saved to wishlist")
+            st.rerun()
         stars = st.select_slider("Your rating", options=[1, 2, 3, 4, 5], value=5, key=f"stars-{item_id}")
         if st.button("Rate"):
             svc.rate(USER, item_id, stars)
             record_action(f"rated {short(item.get('title'), 30)} {stars}★")
-            st.toast(f"Rated {stars}★")
+            notify(f"Rated {stars}★")
+            st.rerun()
 
     st.divider()
-    rec_section(svc.recommend(USER, "product-similar", item_id=item_id), "similar")
-    rec_section(svc.recommend(USER, "product-accessories", item_id=item_id), "accessories")
+    rec_section(recommend("product-similar", item_id=item_id), "similar")
+    rec_section(recommend("product-accessories", item_id=item_id), "accessories")
 
 
 def browse_view() -> None:
@@ -201,7 +213,7 @@ def search_view() -> None:
     st.header("Search")
     query = st.text_input("Search products", placeholder="e.g. wireless headphones")
     if query:
-        rec_section(svc.recommend(USER, "search", query=query), "search")
+        rec_section(recommend("search", query=query), "search")
 
 
 def cart_view() -> None:
@@ -218,9 +230,9 @@ def cart_view() -> None:
             svc.purchase(USER, item_id)
         record_action(f"bought {len(cart)} cart item(s)")
         st.session_state.cart = []
-        st.success("Purchase recorded.")
+        notify("Purchase recorded")
         st.rerun()
-    rec_section(svc.recommend(USER, "cart", item_id=cart[-1]), "cart")
+    rec_section(recommend("cart", item_id=cart[-1]), "cart")
 
 
 def onboarding_view(profile: dict) -> None:
@@ -324,19 +336,21 @@ def admin_view() -> None:
         st.session_state.user_id = account
         st.session_state.user_label = f"Account {account}"
         record_action("signed up (merged history)")
-        st.success("History merged.")
+        notify("History merged")
         st.rerun()
 
 
 # --- router --------------------------------------------------------------------------------------
 
 try:
+    route, params = st.session_state.route
+    if route == "product":
+        product = record_product_view(params["item_id"], params.get("recomm_id"))
     profile = svc.profile(USER)
     activity = svc.activity(USER)
     sidebar(profile, activity)
-    route, params = st.session_state.route
     if route == "product":
-        product_view(params["item_id"], params.get("recomm_id"))
+        product_view(product, params["item_id"], params.get("recomm_id"))
     elif route == "browse":
         browse_view()
     elif route == "search":
