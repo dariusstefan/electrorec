@@ -188,9 +188,18 @@ stored in Recombee.
    `homepage` and the "How the homepage changed" panel shows the lists side by side.
 3. **Purchase → accessories.** Buy a laptop: other laptops disappear from Home for 30 days, accessories
    take over, and accessories compatible with its device family are boosted.
-4. **Warm start.** Demo users → pick a persona; its history is in the sidebar.
-5. **New item / long tail.** Admin → create a product with properties only; open a similar product and
-   find it in "Similar products" (Recombee may need a few minutes to index a new item).
+4. **Warm start.** Demo users → pick a persona; its history is in the sidebar and Home follows it.
+5. **New item (item cold start).** Admin → create a product with properties only → "Open": its "Similar
+   products" come from its properties alone (the default Sony WH-1000XM6 gets eight Sony noise-cancelling
+   headphones). The reverse, the new product appearing on other products' pages, takes Recombee longer
+   than a demo lasts, so create it before presenting if you want to show that too.
+6. **Cart and account.** Add a product to the cart → the Cart page suggests complements from other
+   groups → buy everything. Admin → "Create account and merge history" moves the visitor's history to
+   the account.
+
+Before presenting: every click goes to the live database, and Recombee weights recent activity, so the
+items clicked during rehearsals become "Popular right now" for every new visitor. Rehearse with a few
+different products, and merge rehearsal visitors into a test account rather than `account-demo`.
 
 ## Offline evaluation
 
