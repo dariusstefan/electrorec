@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "electrorec"
+version = "0.2.0"
+description = "Recombee-based recommender for electronics (Sisteme de Recomandare, Stage 2)"
+requires-python = ">=3.11"
+
+[tool.setuptools]
+packages = ["electrorec"]
+
+[tool.black]
+line-length = 110
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

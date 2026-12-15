@@ -1,0 +1,32 @@
+[
+  {
+    "user_id": "AEJE3YYJADW4FF6VI4SVPAG3SIQQ",
+    "label": "Headphones fan",
+    "description": "24 interactions (20 in Headphones, 3 in Peripherals, 1 in Data storage)"
+  },
+  {
+    "user_id": "AEMVYUQU4ACEJD7WVTPOODCSRAEA",
+    "label": "Laptops and tablets fan",
+    "description": "7 interactions (6 in Laptops and tablets, 1 in Laptop accessories); 1 ratings of 1-2 stars"
+  },
+  {
+    "user_id": "AEOFJ7PTDAUCHOLHA7F57RM7YG5Q",
+    "label": "Data storage fan",
+    "description": "24 interactions (16 in Data storage, 6 in Peripherals, 2 in Laptop accessories); 13 ratings of 1-2 stars"
+  },
+  {
+    "user_id": "AFSSEPS2E7M6Z4TEDMHF7FY5AO4Q",
+    "label": "Laptop owner with accessories",
+    "description": "35 interactions (13 in Peripherals, 7 in Audio accessories, 5 in Data storage); 2 ratings of 1-2 stars"
+  },
+  {
+    "user_id": "AHOPQICYNHVKNHXALTD3HUD77BIA",
+    "label": "Critic (low ratings)",
+    "description": "16 interactions (13 in Data storage, 2 in Peripherals, 1 in Headphones); 11 ratings of 1-2 stars"
+  },
+  {
+    "user_id": "AGGWVUABKACAPTC2Q6S5V7O5QXVQ",
+    "label": "All-rounder",
+    "description": "38 interactions (14 in Peripherals, 12 in Laptop accessories, 7 in Data storage); 1 ratings of 1-2 stars"
+  }
+]

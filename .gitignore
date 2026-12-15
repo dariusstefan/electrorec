@@ -1,0 +1,20 @@
+# secrets
+.env
+
+# data (downloaded and generated; rebuild with the scripts)
+data/raw/
+data/processed/
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# editors / OS
+.DS_Store
+.idea/
+.vscode/

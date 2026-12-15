@@ -1,0 +1,30 @@
+{
+  "reviews": 38960,
+  "recombee_interactions": 74712,
+  "purchases": 35752,
+  "users": 5679,
+  "items_with_interactions": 2331,
+  "cold_items": 200,
+  "items_total": 2531,
+  "items_without_price": 709,
+  "rating_distribution": {
+    "1.0": 2448,
+    "2.0": 1759,
+    "3.0": 2877,
+    "4.0": 6354,
+    "5.0": 25522
+  },
+  "items_per_group": {
+    "Laptop accessories": 713,
+    "Peripherals": 546,
+    "Headphones": 534,
+    "Data storage": 412,
+    "Audio accessories": 187,
+    "Laptops and tablets": 139
+  },
+  "k_core": [
+    5,
+    5
+  ],
+  "seed": 42
+}

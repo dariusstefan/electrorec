@@ -1,0 +1,89 @@
+"""Smoke tests: the Streamlit app renders and the main flows work against a fake Recombee."""
+
+from pathlib import Path
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+import electrorec.service as service_module
+from tests.fake_recombee import FakeRecombee
+
+APP = str(Path(__file__).resolve().parents[1] / "app" / "Home.py")
+
+
+@pytest.fixture()
+def app(monkeypatch):
+    fake = FakeRecombee()
+    monkeypatch.setattr(service_module, "get_client", lambda: fake)
+    at = AppTest.from_file(APP, default_timeout=30)
+    at.run()
+    at.session_state  # noqa: B018 - make sure the run created state
+    # cache_resource keeps the service between tests; point it at this test's fake
+    import ui
+
+    ui.service.clear()
+    at.run()
+    return at, fake
+
+
+def labels(at):
+    return [s.value for s in at.subheader]
+
+
+def click(at, label):
+    next(b for b in at.button if b.label == label).click().run()
+
+
+def test_new_visitor_sees_cold_start_list(app):
+    at, _ = app
+    assert not at.exception
+    assert "Popular right now" in labels(at)
+    assert any("Cold start" in c.value for c in at.caption)
+
+
+def test_viewing_a_product_records_the_view_and_shows_both_lists(app):
+    at, fake = app
+    next(b for b in at.button if b.label == "View").click().run()
+    assert not at.exception
+    assert {"Similar products", "Frequently bought together"} <= set(labels(at))
+    assert len(fake.events["views"]) == 1
+    assert fake.events["views"][0]["recommId"].startswith("r-")  # click attributed to the list
+
+
+def test_after_a_view_the_homepage_scenario_is_used(app):
+    at, _ = app
+    next(b for b in at.button if b.label == "View").click().run()
+    click(at, "Home")
+    assert "Recommended for you" in labels(at)
+    assert "How the homepage changed" in labels(at)
+
+
+def test_buying_a_laptop_sets_the_recent_purchase_rule(app):
+    at, fake = app
+    at.session_state.route = ("product", {"item_id": "L1"})
+    at.run()
+    click(at, "Buy now")
+    assert not at.exception
+    user = at.session_state.user_id
+    assert fake.users[user]["last_purchase_group"] == "Laptops and tablets"
+    assert "MacBook Air" in fake.users[user]["owned_devices"]
+
+
+def test_onboarding_saves_preferences(app):
+    at, fake = app
+    click(at, "Onboarding")
+    at.multiselect[0].set_value(["Headphones"])
+    at.number_input[0].set_value(150)
+    at.button(key="FormSubmitter:onboarding-Save").click().run()
+    assert not at.exception
+    profile = fake.users[at.session_state.user_id]
+    assert profile["preferred_groups"] == ["Headphones"]
+    assert profile["budget_max"] == 150.0
+    assert profile["onboarding_done"] is True
+
+
+@pytest.mark.parametrize("page", ["Browse", "Search", "Cart", "Demo users", "Admin"])
+def test_every_page_renders(app, page):
+    at, _ = app
+    click(at, page)
+    assert not at.exception
