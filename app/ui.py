@@ -27,6 +27,7 @@ def init_state() -> None:
         "version": 0,  # bumped by every event; recommendation lists are kept until it changes
         "rec_cache": {},
         "toasts": [],
+        "known_interactions": {},  # user -> interactions we know about, including ones just sent
     }
     for key, value in defaults.items():
         st.session_state.setdefault(key, value)
@@ -70,6 +71,22 @@ def recommend(scenario: str, **kwargs: Any) -> RecResult:
             cache.clear()
         cache[key] = result
     return cache[key]
+
+
+def note_interactions(n: int = 1) -> None:
+    """Count interactions this session just sent (views, cart additions, purchases, ratings)."""
+    known = st.session_state.known_interactions
+    user = st.session_state.user_id
+    known[user] = known.get(user, 0) + n
+
+
+def interaction_count(fetched: int) -> int:
+    """Recombee lists a new event a few seconds after it is sent, so a fresh ListUser* call can miss it.
+    Use whichever is higher: what Recombee reports, or what this session knows it sent."""
+    known = st.session_state.known_interactions
+    user = st.session_state.user_id
+    known[user] = max(known.get(user, 0), fetched)
+    return known[user]
 
 
 def notify(message: str) -> None:

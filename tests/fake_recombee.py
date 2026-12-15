@@ -91,6 +91,7 @@ class FakeRecombee:
         self.events: dict[str, list[dict]] = defaultdict(list)
         self.sent: list = []
         self.rotate = False  # like Recombee's rotation: each request returns a different list
+        self.list_lag = False  # like Recombee right after a write: new events not listed yet
 
     def _recomms(self, exclude=None):
         ids = [i for i in self.items if i != exclude]
@@ -128,6 +129,8 @@ class FakeRecombee:
             return "ok"
         if type(request) in LIST_TYPES:
             kind = LIST_TYPES[type(request)]
+            if self.list_lag:
+                return []
             return [e for e in self.events[kind] if e["userId"] == request.user_id]
         if isinstance(request, ListItems):
             return [{"itemId": i, **v} for i, v in self.items.items()]

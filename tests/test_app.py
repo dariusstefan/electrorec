@@ -63,8 +63,10 @@ def test_clicking_a_rotating_recommendation_opens_it(app):
     assert fake.items[fake.events["views"][0]["itemId"]]["title"] in " ".join(shown)
 
 
-def test_buying_updates_the_sidebar_counter_at_once(app):
-    at, _ = app
+@pytest.mark.parametrize("list_lag", [False, True])
+def test_buying_updates_the_sidebar_counter_at_once(app, list_lag):
+    at, fake = app
+    fake.list_lag = list_lag
     next(b for b in at.button if b.label == "View").click().run()
     assert at.metric[0].value == "1"  # the view is counted on the product page itself
     click(at, "Buy now")
@@ -109,3 +111,15 @@ def test_every_page_renders(app, page):
     at, _ = app
     click(at, page)
     assert not at.exception
+
+
+def test_merging_into_an_account_keeps_the_history(app):
+    at, fake = app
+    fake.list_lag = True  # Recombee lists the merged history a few seconds later
+    next(b for b in at.button if b.label == "View").click().run()
+    click(at, "Admin")
+    next(t for t in at.text_input if t.label == "Account ID").set_value("account-x").run()
+    click(at, "Create account and merge history")
+    assert not at.exception
+    assert at.session_state.user_id == "account-x"
+    assert at.metric[0].value == "1"

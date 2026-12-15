@@ -13,8 +13,10 @@ from ui import (
     demo_users,
     go,
     init_state,
+    interaction_count,
     item_grid,
     known_brands,
+    note_interactions,
     notify,
     price_text,
     rating_text,
@@ -47,12 +49,12 @@ USER = st.session_state.user_id
 # --- sidebar: user switcher, profile, navigation -------------------------------------------------
 
 
-def sidebar(profile: dict, activity) -> None:
+def sidebar(profile: dict, activity, interactions: int) -> None:
     with st.sidebar:
         st.title("🔌 ElectroRec")
         st.caption(f"**{st.session_state.user_label}**  \n`{USER}`")
         c1, c2 = st.columns(2)
-        c1.metric("Interactions", activity.total)
+        c1.metric("Interactions", interactions)
         c2.metric("Cart", len(st.session_state.cart))
 
         for label, route in (
@@ -87,16 +89,16 @@ def sidebar(profile: dict, activity) -> None:
 # --- views ---------------------------------------------------------------------------------------
 
 
-def home_view(profile: dict, activity) -> None:
+def home_view(profile: dict, interactions: int) -> None:
     st.header("Home")
-    if activity.total == 0 and not profile.get("onboarding_done"):
+    if interactions == 0 and not profile.get("onboarding_done"):
         with st.container(border=True):
             st.markdown("**New here?** Answer 4 quick questions so we can tailor recommendations.")
             if st.button("Start onboarding", type="primary"):
                 go("onboarding")
                 st.rerun()
 
-    result = recommend("homepage", profile=profile, interactions=activity.total)
+    result = recommend("homepage", profile=profile, interactions=interactions)
     rec_section(result, "home")
     remember_snapshot(result)
     snapshots_panel()
@@ -133,6 +135,7 @@ def record_product_view(item_id: str, recomm_id: str | None) -> dict | None:
     view_key = (USER, item_id, recomm_id)
     if item is not None and st.session_state.viewed_key != view_key:
         svc.view(USER, item_id, recomm_id)
+        note_interactions()
         st.session_state.viewed_key = view_key
         record_action(f"viewed {short(item.get('title'), 30)}")
     return item
@@ -175,12 +178,14 @@ def product_view(item: dict | None, item_id: str, recomm_id: str | None) -> None
         b1, b2, b3 = st.columns(3)
         if b1.button("Add to cart", width="stretch"):
             svc.add_to_cart(USER, item_id, recomm_id)
+            note_interactions()
             st.session_state.cart.append(item_id)
             record_action(f"added {short(item.get('title'), 30)} to cart")
             notify("Added to cart")
             st.rerun()
         if b2.button("Buy now", type="primary", width="stretch"):
             svc.purchase(USER, item_id, recomm_id)
+            note_interactions()
             record_action(f"bought {short(item.get('title'), 30)}")
             notify("Purchase recorded")
             st.rerun()
@@ -192,6 +197,7 @@ def product_view(item: dict | None, item_id: str, recomm_id: str | None) -> None
         stars = st.select_slider("Your rating", options=[1, 2, 3, 4, 5], value=5, key=f"stars-{item_id}")
         if st.button("Rate"):
             svc.rate(USER, item_id, stars)
+            note_interactions()
             record_action(f"rated {short(item.get('title'), 30)} {stars}★")
             notify(f"Rated {stars}★")
             st.rerun()
@@ -228,6 +234,7 @@ def cart_view() -> None:
     if st.button("Buy everything in the cart", type="primary"):
         for item_id in cart:
             svc.purchase(USER, item_id)
+        note_interactions(len(cart))
         record_action(f"bought {len(cart)} cart item(s)")
         st.session_state.cart = []
         notify("Purchase recorded")
@@ -333,6 +340,8 @@ def admin_view() -> None:
     account = st.text_input("Account ID", value="account-demo")
     if st.button("Create account and merge history"):
         svc.merge_users(account, USER)
+        known = st.session_state.known_interactions  # Recombee lists the merged history a bit later
+        known[account] = known.get(account, 0) + known.get(USER, 0)
         st.session_state.user_id = account
         st.session_state.user_label = f"Account {account}"
         record_action("signed up (merged history)")
@@ -348,7 +357,8 @@ try:
         product = record_product_view(params["item_id"], params.get("recomm_id"))
     profile = svc.profile(USER)
     activity = svc.activity(USER)
-    sidebar(profile, activity)
+    interactions = interaction_count(activity.total)
+    sidebar(profile, activity, interactions)
     if route == "product":
         product_view(product, params["item_id"], params.get("recomm_id"))
     elif route == "browse":
@@ -364,7 +374,7 @@ try:
     elif route == "admin":
         admin_view()
     else:
-        home_view(profile, activity)
+        home_view(profile, interactions)
 except APIException as exc:
     st.error(f"Recombee request failed: {exc}")
 
