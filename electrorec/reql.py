@@ -81,6 +81,9 @@ def build_filter(
             parts.append(f"'group' != {quote(item['group'])}")
         elif rule == "accessory":
             parts.append("'is_accessory' == true")
+        elif rule == "new_only":
+            since = int(now - NOVELTY_DAYS * DAY)
+            parts.append(f"('release_date' != null and 'release_date' > {since})")
 
     return " and ".join(parts) or None
 
@@ -97,7 +100,10 @@ def build_booster(
     factors: list[str] = []
 
     for booster in (*scenario.boosters, *extra):
-        if booster == "brands" and as_list(profile.get("preferred_brands")):
+        if booster == "groups" and as_list(profile.get("preferred_groups")):
+            groups = as_list(profile["preferred_groups"])
+            factors.append(f"(if 'group' in {reql_set(groups)} then 1.5 else 1)")
+        elif booster == "brands" and as_list(profile.get("preferred_brands")):
             brands = [b.lower() for b in as_list(profile["preferred_brands"])]
             factors.append(f"(if 'brand' in {reql_set(brands)} then 1.5 else 1)")
         elif booster == "devices":

@@ -123,3 +123,14 @@ def test_merging_into_an_account_keeps_the_history(app):
     assert not at.exception
     assert at.session_state.user_id == "account-x"
     assert at.metric[0].value == "1"
+
+
+def test_a_product_added_in_admin_shows_in_new_arrivals(app):
+    at, _ = app
+    assert "New arrivals" not in labels(at)  # the dataset's products are all old
+    click(at, "Admin")
+    click(at, "Create product")
+    click(at, "Home")
+    assert not at.exception
+    assert "New arrivals" in labels(at)
+    assert any("WH-1000XM6" in m.value for m in at.markdown)

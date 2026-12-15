@@ -32,6 +32,7 @@ Streamlit shop ◄──► electrorec.service (scenario, ReQL) ─────�
 | --- | --- | --- | --- | --- | --- |
 | `homepage` | Home (user with history) | RecommendItemsToUser | `ecommerce:homepage` | in stock, budget, no repeat of a main product bought in the last 30 days | brands ×1.5, compatible devices ×2, new items ×1.3 |
 | `new-user` | Home (no history) | RecommendItemsToUser | `recombee:popular` | in stock, onboarding groups, budget | brands ×1.5 |
+| `new-arrivals` | Home, below the main list, when there are products added in the last 30 days | RecommendItemsToUser | `recombee:personal` | in stock, released in the last 30 days, budget | onboarding groups ×1.5, brands ×1.5, compatible devices ×2 |
 | `product-similar` | Product | RecommendItemsToItem | `ecommerce:similar-products` | in stock, same group | new items ×1.3 |
 | `product-accessories` | Product | RecommendItemsToItem | `ecommerce:cross-sell` | in stock, accessories only | compatible devices ×2 |
 | `cart` | Cart | RecommendItemsToItem (last cart item) | `ecommerce:cross-sell` | in stock, budget, other groups | compatible devices ×2 |
@@ -40,6 +41,13 @@ Streamlit shop ◄──► electrorec.service (scenario, ReQL) ─────�
 The table lives in [`electrorec/scenarios.py`](electrorec/scenarios.py); the ReQL builder is
 [`electrorec/reql.py`](electrorec/reql.py). If Recombee rejects a logic for an endpoint, the service retries
 with the scenario's default model and says so in the "Why these?" panel.
+
+`new-arrivals` exists because of item cold start. Recombee's recommendation models only include a product
+after they retrain with it, so a product added through Admin is not returned by the other scenarios at
+first, not even in the top 50 (tested), and a booster cannot help, because it only reorders the items
+Recombee already returns. Search finds the new product right away, and a request whose filter allows only
+recent products returns it with any logic. The dataset's products all have old release dates, so this
+section only appears once a product has been added.
 
 Example of what the service sends for a user with a 600 USD budget, who likes Lenovo and Logitech and bought
 a laptop 5 days ago:
@@ -141,6 +149,7 @@ Recombee does not let the API create scenarios, so add these once in the Admin U
 | --- | --- |
 | `homepage` | Items to User |
 | `new-user` | Items to User |
+| `new-arrivals` | Items to User |
 | `product-similar` | Items to Item |
 | `product-accessories` | Items to Item |
 | `cart` | Items to Item |
@@ -189,10 +198,10 @@ stored in Recombee.
 3. **Purchase → accessories.** Buy a laptop: other laptops disappear from Home for 30 days, accessories
    take over, and accessories compatible with its device family are boosted.
 4. **Warm start.** Demo users → pick a persona; its history is in the sidebar and Home follows it.
-5. **New item (item cold start).** Admin → create a product with properties only → "Open": its "Similar
-   products" come from its properties alone (the default Sony WH-1000XM6 gets eight Sony noise-cancelling
-   headphones). The reverse, the new product appearing on other products' pages, takes Recombee longer
-   than a demo lasts, so create it before presenting if you want to show that too.
+5. **New item (item cold start).** Admin → create a product with properties only (the default is a Sony
+   WH-1000XM6). Home → it is in "New arrivals"; searching for it finds it first; "Open" it and its
+   "Similar products" come from its properties alone (eight Sony noise-cancelling headphones). Recombee's
+   other lists include it only after its models retrain, which takes longer than a demo.
 6. **Cart and account.** Add a product to the cart → the Cart page suggests complements from other
    groups → buy everything. Admin → "Create account and merge history" moves the visitor's history to
    the account.

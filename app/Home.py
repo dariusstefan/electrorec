@@ -101,6 +101,11 @@ def home_view(profile: dict, interactions: int) -> None:
     result = recommend("homepage", profile=profile, interactions=interactions)
     rec_section(result, "home")
     remember_snapshot(result)
+
+    # Products added in the last 30 days; shown only when there are some (see scenarios.py).
+    arrivals = recommend("new-arrivals", profile=profile)
+    if arrivals.items or arrivals.error:
+        rec_section(arrivals, "new")
     snapshots_panel()
 
 
@@ -328,6 +333,7 @@ def admin_view() -> None:
             }
         )
         st.session_state.new_item_id = new_id
+        record_action(f"added {short(title, 30)}")  # fresh lists, so New arrivals includes it
     new_id = st.session_state.get("new_item_id")
     if new_id:
         st.success(f"Created {new_id} (release date = now, so the novelty booster applies).")

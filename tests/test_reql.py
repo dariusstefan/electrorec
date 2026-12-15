@@ -72,3 +72,12 @@ def test_long_tail_booster_uses_subset_flag():
     booster = build_booster(SCENARIOS["homepage"], extra=("long_tail",), now=0)
     assert "(if 'is_long_tail' == true then 1.2 else 1)" in booster
     assert "rating_count" not in booster
+
+
+def test_new_arrivals_keeps_only_recent_products_and_boosts_chosen_groups():
+    profile = {"preferred_groups": ["Headphones"], "preferred_brands": ["sony"]}
+    now = 100 * 86_400
+    flt = build_filter(SCENARIOS["new-arrivals"], profile, now=now)
+    assert flt == "'in_stock' == true and ('release_date' != null and 'release_date' > 6048000)"
+    booster = build_booster(SCENARIOS["new-arrivals"], profile, now=now)
+    assert booster.startswith("(if 'group' in {\"Headphones\"} then 1.5 else 1) * ")

@@ -48,6 +48,17 @@ SCENARIOS: dict[str, Scenario] = {
             diversity=0.3,
         ),
         Scenario(
+            # Item cold start: Recombee's models only include a new product after they retrain, so
+            # restricting the candidates to recent products is what gets it in front of users.
+            name="new-arrivals",
+            title="New arrivals",
+            endpoint="user",
+            logic="recombee:personal",
+            rules=("in_stock", "new_only", "budget"),
+            boosters=("groups", "brands", "devices"),
+            count=4,
+        ),
+        Scenario(
             name="product-similar",
             title="Similar products",
             endpoint="item",

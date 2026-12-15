@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 
 from recombee_api_client.api_requests import (
@@ -137,6 +138,11 @@ class FakeRecombee:
         if isinstance(request, RecommendItemsToItem):
             return self._recomms(exclude=request.item_id)
         if isinstance(request, (RecommendItemsToUser, SearchItems)):
+            since = re.search(r"'release_date' > (\d+)", request.get_body_parameters().get("filter") or "")
+            if since:  # the new-arrivals filter: only products released after that time
+                new = [i for i, v in self.items.items() if (v.get("release_date") or 0) > int(since[1])]
+                recomms = [{"id": i, "values": dict(self.items[i])} for i in new]
+                return {"recommId": "r-new", "recomms": recomms}
             return self._recomms()
         if isinstance(request, MergeUsers):
             for events in self.events.values():
