@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 from typing import Any
 
@@ -57,7 +58,7 @@ def switch_user(user_id: str, label: str, action: str = "switched user") -> None
     st.session_state.onboarding_modal_open = False
     st.session_state.onboarding_draft = None
     st.session_state.onboarding_step = 0
-    record_action("switched user")
+    record_action(action)
     go("home")
 
 
@@ -160,35 +161,59 @@ def short(text: str | None, n: int = 70) -> str:
 # --- components ----------------------------------------------------------------------------------
 
 
+def _item_image(item: dict[str, Any]) -> None:
+    """Render product image (or a placeholder) inside a fixed-height frame so grid rows stay aligned."""
+    url = item.get("image")
+    alt = html.escape(short(item.get("title"), 80), quote=True)
+    if url:
+        safe_url = html.escape(str(url), quote=True)
+        body = (
+            '<div style="height:180px;width:100%;display:flex;align-items:center;'
+            "justify-content:center;background:#ffffff;border-radius:0.5rem;"
+            'padding:8px;box-sizing:border-box;overflow:hidden;">'
+            f'<img src="{safe_url}" alt="{alt}" '
+            'style="max-width:100%;max-height:100%;object-fit:contain;display:block;" />'
+            "</div>"
+        )
+    else:
+        body = (
+            '<div style="height:180px;width:100%;display:flex;align-items:center;'
+            "justify-content:center;background:rgba(128,128,128,0.08);"
+            'color:rgba(128,128,128,0.65);border-radius:0.5rem;font-size:0.85rem;">'
+            "No image"
+            "</div>"
+        )
+    st.html(body)
+
+
 def item_card(item: dict[str, Any], key: str, recomm_id: str | None = None) -> None:
-    with st.container(border=True):
-        if item.get("image"):
-            st.image(item["image"], width="stretch")
-        st.markdown(f"**{short(item.get('title'))}**")
-        brand = (item.get("brand") or "").title()
-        st.caption(" · ".join(x for x in (brand, item.get("group"), rating_text(item)) if x))
-        flags = [price_text(item)]
-        if item.get("is_accessory"):
-            flags.append("accessory")
-        if item.get("in_stock") is False:
-            flags.append("out of stock")
-        if item.get("is_long_tail"):
-            flags.append("long tail")
-        st.write(" · ".join(flags))
-        if st.button("View", key=f"view-{key}-{item['id']}", width="stretch"):
-            go("product", item_id=item["id"], recomm_id=recomm_id)
-            st.rerun()
+    with st.container(border=True, height="stretch", vertical_alignment="distribute"):
+        with st.container(gap="xsmall"):
+            _item_image(item)
+            st.markdown(f"**{short(item.get('title'))}**")
+            brand = (item.get("brand") or "").title()
+            st.caption(" · ".join(x for x in (brand, item.get("group"), rating_text(item)) if x))
+        with st.container(gap="xsmall"):
+            flags = [price_text(item)]
+            if item.get("is_accessory"):
+                flags.append("accessory")
+            if item.get("in_stock") is False:
+                flags.append("out of stock")
+            if item.get("is_long_tail"):
+                flags.append("long tail")
+            st.write(" · ".join(flags))
+            if st.button("View", key=f"view-{key}-{item['id']}", width="stretch"):
+                go("product", item_id=item["id"], recomm_id=recomm_id)
+                st.rerun()
 
 
 def item_grid(items: list[dict[str, Any]], key: str, recomm_id: str | None = None, per_row: int = 4) -> None:
     if not items:
         st.info("No items to show.")
         return
-    for start in range(0, len(items), per_row):
-        columns = st.columns(per_row)
-        for column, item in zip(columns, items[start : start + per_row], strict=False):
-            with column:
-                item_card(item, key, recomm_id)
+    with st.grid(per_row, gap="small"):
+        for item in items:
+            item_card(item, key, recomm_id)
 
 
 def rec_section(result: RecResult, key: str, per_row: int = 4) -> None:
