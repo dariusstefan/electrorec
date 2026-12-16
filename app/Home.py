@@ -8,6 +8,12 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 import streamlit as st
+from onboarding import (
+    onboarding_dialog,
+    open_onboarding_modal,
+    render_onboarding_wizard,
+    should_auto_open_onboarding,
+)
 from recombee_api_client.exceptions import APIException
 from ui import (
     demo_users,
@@ -15,7 +21,6 @@ from ui import (
     init_state,
     interaction_count,
     item_grid,
-    known_brands,
     note_interactions,
     notify,
     price_text,
@@ -31,7 +36,7 @@ from ui import (
 
 from electrorec.config import ConfigError
 from electrorec.service import new_user_id
-from electrorec.transform import DEVICE_PATTERNS, GROUPS
+from electrorec.transform import GROUPS
 
 st.set_page_config(page_title="ElectroRec", page_icon="🔌", layout="wide")
 init_state()
@@ -95,8 +100,11 @@ def home_view(profile: dict, interactions: int) -> None:
         with st.container(border=True):
             st.markdown("**New here?** Answer 4 quick questions so we can tailor recommendations.")
             if st.button("Start onboarding", type="primary"):
-                go("onboarding")
+                open_onboarding_modal(USER, profile, reason="manual")
                 st.rerun()
+
+    if should_auto_open_onboarding(USER, profile):
+        open_onboarding_modal(USER, profile, reason="first_interaction")
 
     result = recommend("homepage", profile=profile, interactions=interactions)
     rec_section(result, "home")
@@ -107,6 +115,9 @@ def home_view(profile: dict, interactions: int) -> None:
     if arrivals.items or arrivals.error:
         rec_section(arrivals, "new")
     snapshots_panel()
+
+    if st.session_state.onboarding_modal_open:
+        onboarding_dialog(svc, USER, profile)
 
 
 def remember_snapshot(result) -> None:
@@ -259,41 +270,8 @@ def onboarding_view(profile: dict) -> None:
     st.caption(
         "These answers are stored as user properties in Recombee and turned into filters and boosters."
     )
-    with st.form("onboarding"):
-        groups = st.multiselect(
-            "1. Which product groups interest you?",
-            [g.name for g in GROUPS],
-            default=profile.get("preferred_groups") or [],
-        )
-        budget = st.number_input(
-            "2. Maximum budget per product (USD, 0 = no limit)",
-            min_value=0,
-            step=25,
-            value=int(profile.get("budget_max") or 0),
-        )
-        brand_options = sorted(set(known_brands()) | set(profile.get("preferred_brands") or []))
-        brands = st.multiselect(
-            "3. Favourite brands",
-            brand_options,
-            default=profile.get("preferred_brands") or [],
-            format_func=str.title,
-        )
-        devices = st.multiselect(
-            "4. Devices you own",
-            [name for name, _ in DEVICE_PATTERNS],
-            default=profile.get("owned_devices") or [],
-        )
-        submitted = st.form_submit_button("Save", type="primary")
-    if submitted:
-        svc.save_onboarding(USER, groups, budget or None, brands, devices)
-        record_action("onboarding")
-        go("home")
-        st.rerun()
-    if st.button("Skip"):
-        svc.save_onboarding(USER, [], None, [], [])
-        record_action("skipped onboarding")
-        go("home")
-        st.rerun()
+    with st.container(border=True):
+        render_onboarding_wizard(svc, USER, profile, in_dialog=False)
 
 
 def personas_view() -> None:

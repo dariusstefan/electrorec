@@ -28,6 +28,13 @@ def init_state() -> None:
         "rec_cache": {},
         "toasts": [],
         "known_interactions": {},  # user -> interactions we know about, including ones just sent
+        "onboarding_prompt_pending": set(),  # users who just had their first interaction
+        "onboarding_dismissed": set(),  # users who dismissed or finished the onboarding pop-up
+        "onboarding_modal_open": False,
+        "onboarding_modal_reason": "manual",
+        "onboarding_step": 0,
+        "onboarding_draft": None,
+        "catalog_brands": None,
     }
     for key, value in defaults.items():
         st.session_state.setdefault(key, value)
@@ -35,6 +42,11 @@ def init_state() -> None:
 
 def go(route: str, **params: Any) -> None:
     st.session_state.route = (route, params)
+    if route != "home":
+        st.session_state.onboarding_modal_open = False
+    if route == "onboarding":
+        st.session_state.onboarding_draft = None
+        st.session_state.onboarding_step = 0
 
 
 def switch_user(user_id: str, label: str, action: str = "switched user") -> None:
@@ -42,7 +54,10 @@ def switch_user(user_id: str, label: str, action: str = "switched user") -> None
     st.session_state.user_label = label
     st.session_state.cart = []
     st.session_state.snapshots = []
-    record_action(action)
+    st.session_state.onboarding_modal_open = False
+    st.session_state.onboarding_draft = None
+    st.session_state.onboarding_step = 0
+    record_action("switched user")
     go("home")
 
 
@@ -77,7 +92,10 @@ def note_interactions(n: int = 1) -> None:
     """Count interactions this session just sent (views, cart additions, purchases, ratings)."""
     known = st.session_state.known_interactions
     user = st.session_state.user_id
-    known[user] = known.get(user, 0) + n
+    prior = known.get(user, 0)
+    known[user] = prior + n
+    if prior == 0 and n > 0 and user not in st.session_state.onboarding_dismissed:
+        st.session_state.onboarding_prompt_pending.add(user)
 
 
 def interaction_count(fetched: int) -> int:
