@@ -20,11 +20,13 @@ from electrorec.transform import MAIN_GROUPS
 
 
 def describe(rows: pd.DataFrame) -> str:
+    """One line for the Demo users page: size, top groups and the whole rating picture."""
     groups = rows["group"].value_counts()
     parts = [f"{n} in {g}" for g, n in groups.head(3).items()]
+    n = len(rows)
     low = int((rows["rating"] <= 2).sum())
-    text = f"{len(rows)} interactions ({', '.join(parts)})"
-    return text + (f"; {low} ratings of 1-2 stars" if low else "")
+    low_text = f"{low} of {n} at 1–2★" if low else "none at 1–2★"
+    return f"{n} interactions ({', '.join(parts)}); average {rows['rating'].mean():.1f}★, {low_text}"
 
 
 def main(argv: list[str] | None = None) -> int:

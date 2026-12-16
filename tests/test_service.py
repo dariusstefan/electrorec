@@ -193,3 +193,13 @@ def test_eval_requests_per_kind():
     assert full["logic"] == "recombee:popular"
     assert "'group' in {\"Headphones\"}" in full["filter"]
     assert "'brand' in {\"sony\"}" in full["booster"]
+
+
+def test_persona_description_shows_the_whole_rating_picture():
+    from scripts.pick_personas import describe
+
+    rows = pd.DataFrame({"group": ["Headphones"] * 3 + ["Peripherals"], "rating": [5.0, 4.0, 1.0, 4.0]})
+    assert describe(rows) == (
+        "4 interactions (3 in Headphones, 1 in Peripherals); average 3.5★, 1 of 4 at 1–2★"
+    )
+    assert describe(rows.assign(rating=5.0)).endswith("average 5.0★, none at 1–2★")
