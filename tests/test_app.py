@@ -96,14 +96,121 @@ def test_buying_a_laptop_sets_the_recent_purchase_rule(app):
 def test_onboarding_saves_preferences(app):
     at, fake = app
     click(at, "Onboarding")
-    at.multiselect[0].set_value(["Headphones"])
-    at.number_input[0].set_value(150)
-    at.button(key="FormSubmitter:onboarding-Save").click().run()
+    assert "What are you shopping for?" in labels(at)
+    at.button_group(key="ob-page-groups").select("Headphones").run()
+    at.button(key="ob-page-next").click().run()
+    assert "Do you have a budget in mind?" in labels(at)
+    at.button_group(key="ob-page-budget-preset").select("Under $150").run()
+    at.button(key="ob-page-next").click().run()
+    assert "Any favourite brands?" in labels(at)
+    at.button_group(key="ob-page-brands-pills").select("sony").run()
+    at.button(key="ob-page-next").click().run()
+    assert "Which devices do you already own?" in labels(at)
+    at.button_group(key="ob-page-devices").select("MacBook Air").run()
+    at.button(key="ob-page-save").click().run()
     assert not at.exception
     profile = fake.users[at.session_state.user_id]
     assert profile["preferred_groups"] == ["Headphones"]
     assert profile["budget_max"] == 150.0
+    assert profile["preferred_brands"] == ["sony"]
+    assert profile["owned_devices"] == ["MacBook Air"]
     assert profile["onboarding_done"] is True
+
+
+def test_first_interaction_then_home_opens_onboarding_popup(app):
+    at, fake = app
+    assert not at.session_state.onboarding_modal_open
+    assert "What are you shopping for?" not in labels(at)
+
+    # First interaction: view a product, then return to Home
+    next(b for b in at.button if b.label == "View").click().run()
+    assert not at.session_state.onboarding_modal_open
+    click(at, "Home")
+    assert not at.exception
+    assert at.session_state.onboarding_modal_open is True
+    assert "What are you shopping for?" in labels(at)
+
+    # Walk progressively through all 4 steps, including Back navigation and Custom budget
+    at.button_group(key="ob-dlg-groups").select("Headphones").run()
+    at.button(key="ob-dlg-next").click().run()
+    assert "Do you have a budget in mind?" in labels(at)
+
+    at.button_group(key="ob-dlg-budget-preset").select("Custom").run()
+    at.number_input(key="ob-dlg-budget-custom").set_value(225).run()
+
+    # Stepping back and forward keeps previous answers intact
+    at.button(key="ob-dlg-back").click().run()
+    assert at.button_group(key="ob-dlg-groups").value == ["Headphones"]
+    at.button(key="ob-dlg-next").click().run()
+    assert at.button_group(key="ob-dlg-budget-preset").value == "Custom"
+    assert at.number_input(key="ob-dlg-budget-custom").value == 225
+
+    at.button(key="ob-dlg-next").click().run()
+    assert "Any favourite brands?" in labels(at)
+    at.button_group(key="ob-dlg-brands-pills").select("apple").run()
+    at.button(key="ob-dlg-next").click().run()
+    assert "Which devices do you already own?" in labels(at)
+    at.button_group(key="ob-dlg-devices").select("AirPods").run()
+    at.button(key="ob-dlg-save").click().run()
+
+    assert not at.exception
+    assert at.session_state.onboarding_modal_open is False
+    profile = fake.users[at.session_state.user_id]
+    assert profile["preferred_groups"] == ["Headphones"]
+    assert profile["budget_max"] == 225.0
+    assert profile["preferred_brands"] == ["apple"]
+    assert profile["owned_devices"] == ["AirPods"]
+    assert profile["onboarding_done"] is True
+
+    # Viewing another product and returning Home does not reopen the pop-up
+    next(b for b in at.button if b.label == "View").click().run()
+    click(at, "Home")
+    assert at.session_state.onboarding_modal_open is False
+
+
+def test_skipping_onboarding_popup_closes_and_does_not_reopen(app):
+    at, fake = app
+    next(b for b in at.button if b.label == "View").click().run()
+    click(at, "Home")
+    assert at.session_state.onboarding_modal_open is True
+    at.button(key="ob-dlg-skip").click().run()
+    assert not at.exception
+    assert at.session_state.onboarding_modal_open is False
+    assert fake.users[at.session_state.user_id]["onboarding_done"] is True
+
+    next(b for b in at.button if b.label == "View").click().run()
+    click(at, "Home")
+    assert at.session_state.onboarding_modal_open is False
+
+
+def test_warm_user_does_not_get_onboarding_popup(app):
+    at, fake = app
+    # Existing user with prior history in Recombee (like a demo persona)
+    fake.events["views"].append({"userId": "warm-user", "itemId": "H1", "timestamp": 1})
+    fake.users["warm-user"] = {}
+    at.session_state.user_id = "warm-user"
+    at.session_state.user_label = "Warm user"
+    at.run()
+    assert at.session_state.onboarding_modal_open is False
+
+    # Even after viewing another item and returning Home, no first-interaction popup appears
+    next(b for b in at.button if b.label == "View").click().run()
+    click(at, "Home")
+    assert not at.exception
+    assert at.session_state.onboarding_modal_open is False
+
+
+def test_start_onboarding_button_on_home_opens_popup_and_suppresses_later_trigger(app):
+    at, fake = app
+    click(at, "Start onboarding")
+    assert at.session_state.onboarding_modal_open is True
+    at.button(key="ob-dlg-skip").click().run()
+    assert fake.users[at.session_state.user_id]["onboarding_done"] is True
+
+    # First interaction later should not reopen the popup since onboarding is already done
+    next(b for b in at.button if b.label == "View").click().run()
+    click(at, "Home")
+    assert at.session_state.onboarding_modal_open is False
 
 
 @pytest.mark.parametrize("page", ["Browse", "Search", "Cart", "Demo users", "Admin"])
