@@ -37,12 +37,12 @@ def go(route: str, **params: Any) -> None:
     st.session_state.route = (route, params)
 
 
-def switch_user(user_id: str, label: str) -> None:
+def switch_user(user_id: str, label: str, action: str = "switched user") -> None:
     st.session_state.user_id = user_id
     st.session_state.user_label = label
     st.session_state.cart = []
     st.session_state.snapshots = []
-    record_action("switched user")
+    record_action(action)
     go("home")
 
 

@@ -11,7 +11,7 @@ from recombee_api_client.api_requests import (
 )
 from recombee_api_client.exceptions import ResponseException
 
-from electrorec.service import RecommenderService
+from electrorec.service import MISSING_SCENARIO_RETRY, RecommenderService
 from scripts.evaluate import (
     CONFIGS,
     build_context,
@@ -89,6 +89,21 @@ def test_missing_scenario_retries_without_it_and_remembers():
     service.recommend("u1", "homepage")
     recs = [r for r in client.sent if isinstance(r, RecommendItemsToUser)]
     assert len(recs) == 1 and "scenario" not in recs[0].get_body_parameters()
+
+
+def test_a_scenario_created_later_is_used_after_the_retry_window():
+    client = FakeClient(history=0, scenarios=set())
+    service = RecommenderService(client)
+    service.recommend("u1", "homepage")
+    assert "new-user" in service.missing_scenarios
+
+    client.scenarios = {"new-user"}  # someone creates it in the Admin UI
+    service.missing_scenarios["new-user"] -= MISSING_SCENARIO_RETRY + 1
+    client.sent.clear()
+    result = service.recommend("u1", "homepage")
+    recs = [r for r in client.sent if isinstance(r, RecommendItemsToUser)]
+    assert len(recs) == 1 and recs[0].get_body_parameters()["scenario"] == "new-user"
+    assert not any("Admin UI" in note for note in result.notes)
 
 
 def test_missing_scenario_and_rejected_logic_both_fall_back():

@@ -40,6 +40,8 @@ from electrorec.reql import as_list, as_timestamp, build_booster, build_filter, 
 from electrorec.scenarios import COLD_START_THRESHOLD, SCENARIOS, Scenario
 from electrorec.transform import MAIN_GROUPS, device_families, recombee_rating
 
+MISSING_SCENARIO_RETRY = 60  # seconds before asking again for a scenario Recombee said is missing
+
 
 @dataclass
 class RecResult:
@@ -84,8 +86,10 @@ def new_user_id() -> str:
 class RecommenderService:
     def __init__(self, client=None):
         self.client = client or get_client()
-        # Scenarios that Recombee reported as not created in the Admin UI (they can't be made via the API).
-        self.missing_scenarios: set[str] = set()
+        # Scenarios Recombee reported as not created in the Admin UI (they can't be made via the API),
+        # with the time it said so. They are tried again after MISSING_SCENARIO_RETRY seconds, so a
+        # scenario created while the app runs is picked up without a restart.
+        self.missing_scenarios: dict[str, float] = {}
 
     # --- reading ---------------------------------------------------------------------------------
 
@@ -178,7 +182,8 @@ class RecommenderService:
         chosen_logic = logic or scenario.logic
         result = RecResult(scenario.name, scenario.title, chosen_logic, flt, bst, notes=notes)
 
-        use_scenario = scenario.name not in self.missing_scenarios
+        missing_since = self.missing_scenarios.get(scenario.name)
+        use_scenario = missing_since is None or time.time() - missing_since > MISSING_SCENARIO_RETRY
         if not use_scenario:
             notes.append(_missing_scenario_note(scenario.name))
         attempt_logic = chosen_logic
@@ -192,7 +197,7 @@ class RecommenderService:
                 if use_scenario and _is_missing_scenario(exc):
                     # Recombee only accepts scenarios created in its Admin UI. Recommendations still
                     # work without one; only the per-scenario KPIs are lost until it is created.
-                    self.missing_scenarios.add(scenario.name)
+                    self.missing_scenarios[scenario.name] = time.time()
                     notes.append(_missing_scenario_note(scenario.name))
                     use_scenario = False
                     continue

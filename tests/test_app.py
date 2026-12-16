@@ -134,3 +134,20 @@ def test_a_product_added_in_admin_shows_in_new_arrivals(app):
     assert not at.exception
     assert "New arrivals" in labels(at)
     assert any("WH-1000XM6" in m.value for m in at.markdown)
+
+
+def test_browse_remembers_group_and_page(app):
+    at, _ = app
+    click(at, "Browse")
+    at.selectbox[0].select("Laptops and tablets").run()
+    at.number_input[0].set_value(2).run()
+    click(at, "Home")
+    click(at, "Browse")
+    assert at.selectbox[0].value == "Laptops and tablets"
+    assert at.number_input[0].value == 2
+
+
+def test_a_new_anonymous_visitor_is_a_first_visit(app):
+    at, _ = app
+    click(at, "➕ New anonymous visitor")
+    assert at.session_state.last_action == "first visit"

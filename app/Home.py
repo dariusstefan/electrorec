@@ -72,7 +72,7 @@ def sidebar(profile: dict, activity, interactions: int) -> None:
 
         st.divider()
         if st.button("➕ New anonymous visitor", width="stretch"):
-            switch_user(new_user_id(), "New anonymous visitor")
+            switch_user(new_user_id(), "New anonymous visitor", "first visit")
             st.rerun()
         st.toggle("Show “why these?” panels", key="show_debug")
 
@@ -214,8 +214,15 @@ def product_view(item: dict | None, item_id: str, recomm_id: str | None) -> None
 
 def browse_view() -> None:
     st.header("Browse")
-    group = st.selectbox("Product group", [g.name for g in GROUPS])
-    page = st.number_input("Page", min_value=1, value=1, step=1)
+    # Kept in session state: Streamlit forgets a widget's value once its page is left.
+    names = [g.name for g in GROUPS]
+    saved = st.session_state.get("browse_group")
+    group = st.selectbox("Product group", names, index=names.index(saved) if saved in names else 0)
+    if group != saved:
+        st.session_state.browse_page = 1  # a new group starts at its first page
+    st.session_state.browse_group = group
+    page = st.number_input("Page", min_value=1, value=st.session_state.get("browse_page", 1), step=1)
+    st.session_state.browse_page = page
     items = svc.browse(group, count=24, offset=(page - 1) * 24)
     item_grid(items, "browse")
 
