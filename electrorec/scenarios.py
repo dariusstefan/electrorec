@@ -34,7 +34,9 @@ SCENARIOS: dict[str, Scenario] = {
             endpoint="user",
             logic="ecommerce:homepage",
             rules=("in_stock", "budget", "recent_purchase"),
-            boosters=("brands", "devices", "novelty"),
+            # long_tail: products with few interactions get ×1.2 (offline: 34.7% vs 7.5% of slots,
+            # same HitRate; see README > Offline evaluation)
+            boosters=("brands", "devices", "novelty", "long_tail"),
             diversity=0.3,
             rotation_rate=0.2,
         ),

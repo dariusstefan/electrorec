@@ -49,6 +49,7 @@ def test_boosters_multiply_and_skip_missing_inputs():
         '(if \'brand\' in {"bose", "sony"} then 1.5 else 1)'
         " * (if size('compatible_with' & {\"MacBook\"}) > 0 then 2 else 1)"
         f" * (if 'release_date' != null and 'release_date' > {NOW - 30 * DAY} then 1.3 else 1)"
+        " * (if 'is_long_tail' == true then 1.2 else 1)"
     )
     assert build_booster(SCENARIOS["new-user"], {}, now=NOW) is None
 
@@ -81,3 +82,8 @@ def test_new_arrivals_keeps_only_recent_products_and_boosts_chosen_groups():
     assert flt == "'in_stock' == true and ('release_date' != null and 'release_date' > 6048000)"
     booster = build_booster(SCENARIOS["new-arrivals"], profile, now=now)
     assert booster.startswith("(if 'group' in {\"Headphones\"} then 1.5 else 1) * ")
+
+
+def test_homepage_boosts_the_long_tail():
+    booster = build_booster(SCENARIOS["homepage"], {}, now=NOW)
+    assert "(if 'is_long_tail' == true then 1.2 else 1)" in booster

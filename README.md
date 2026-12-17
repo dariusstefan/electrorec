@@ -30,7 +30,7 @@ Streamlit shop ◄──► electrorec.service (scenario, ReQL) ─────�
 
 | Scenario | Page | Endpoint | Logic | Filter rules | Boosters |
 | --- | --- | --- | --- | --- | --- |
-| `homepage` | Home (user with history) | RecommendItemsToUser | `ecommerce:homepage` | in stock, budget, no repeat of a main product bought in the last 30 days | brands ×1.5, compatible devices ×2, new items ×1.3 |
+| `homepage` | Home (user with history) | RecommendItemsToUser | `ecommerce:homepage` | in stock, budget, no repeat of a main product bought in the last 30 days | brands ×1.5, compatible devices ×2, new items ×1.3, long tail ×1.2 |
 | `new-user` | Home (no history) | RecommendItemsToUser | `recombee:popular` | in stock, onboarding groups, budget | brands ×1.5 |
 | `new-arrivals` | Home, below the main list, when there are products added in the last 30 days | RecommendItemsToUser | `recombee:personal` | in stock, released in the last 30 days, budget | onboarding groups ×1.5, brands ×1.5, compatible devices ×2 |
 | `product-similar` | Product | RecommendItemsToItem | `ecommerce:similar-products` | in stock, same group | new items ×1.3 |
@@ -259,7 +259,8 @@ What the table shows:
 * **The long-tail booster multiplies long-tail exposure by 4.6 at no measurable cost in accuracy.** Its
   price is coverage: the boosted items are a quarter of the catalog, so lists for different users draw
   more on the same set and fewer distinct items are shown overall (37% vs 51%). The factor (×1.2 in
-  [`reql.py`](electrorec/reql.py)) is the knob for this trade-off.
+  [`reql.py`](electrorec/reql.py)) is the knob for this trade-off. Because accuracy holds, the app's
+  `homepage` scenario uses this booster.
 * **Why the long tail is measured on our data.** The first version boosted items with fewer than 20
   Amazon ratings. The subset keeps the most-reviewed products (median 3,012 Amazon ratings), so only 91
   items qualified and 89 of them were cold items with no interactions at all: the booster pushed the same
